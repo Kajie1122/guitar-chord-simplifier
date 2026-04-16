@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -16,7 +16,6 @@ export default function Home() {
     "C#m": "Capo 4 → Am shape",
   };
 
-  // 🎵 Notes for transposing
   const NOTES = ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
 
   function transposeChord(chord: string, steps: number) {
@@ -40,7 +39,6 @@ export default function Home() {
 
     for (let capo = 0; capo < 12; capo++) {
       const transposed = chords.map(c => transposeChord(c, capo));
-
       const score = transposed.filter(c => easyChords.includes(c)).length;
 
       if (score > bestScore) {
@@ -53,30 +51,50 @@ export default function Home() {
     return { capo: bestCapo, chords: bestSet };
   }
 
-  // 🎸 Simple chord diagrams (can expand later)
-  const chordImages: Record<string, string> = {
-    C: "https://www.chordbank.com/media/c-chord.png",
-    G: "https://www.chordbank.com/media/g-chord.png",
-    D: "https://www.chordbank.com/media/d-chord.png",
-    Am: "https://www.chordbank.com/media/am-chord.png",
-    Em: "https://www.chordbank.com/media/em-chord.png",
-  };
-
   const simplifyChords = () => {
     const chords = input.trim().split(" ").filter(Boolean);
 
-    // original easy suggestions
     const output = chords.map((chord) => ({
       original: chord,
       easy: easyMap[chord] || "Open chord (already easy)",
     }));
 
     setResult(output);
-
-    // 🎯 capo calculation
-    const capo = getBestCapo(chords);
-    setCapoResult(capo);
+    setCapoResult(getBestCapo(chords));
   };
+
+  // 🎸 Render VexChords diagrams
+  useEffect(() => {
+    if (!capoResult || !(window as any).VexChords) return;
+
+    const VexChords = (window as any).VexChords;
+
+    capoResult.chords.forEach((chord, index) => {
+      const container = document.getElementById(`chord-${index}`);
+      if (!container) return;
+
+      container.innerHTML = ""; // clear previous
+
+      // Basic chord shapes (expand later)
+      const shapes: Record<string, number[]> = {
+        C: [0,3,2,0,1,0],
+        G: [3,2,0,0,0,3],
+        D: [-1,-1,0,2,3,2],
+        Am: [-1,0,2,2,1,0],
+        Em: [0,2,2,0,0,0],
+      };
+
+      if (!shapes[chord]) return;
+
+      new VexChords(container, {
+        strings: 6,
+        frets: 5,
+        position: 1,
+        barres: [],
+        chord: shapes[chord],
+      });
+    });
+  }, [capoResult]);
 
   return (
     <main style={{ padding: "40px", fontFamily: "Arial" }}>
@@ -108,7 +126,6 @@ export default function Home() {
         Find Easier Version
       </button>
 
-      {/* Original simplification */}
       <div style={{ marginTop: "20px" }}>
         {result.map((item, index) => (
           <div key={index}>
@@ -117,40 +134,25 @@ export default function Home() {
         ))}
       </div>
 
-      {/* 🎯 Capo result */}
       {capoResult && (
         <div style={{ marginTop: "30px", background: "#eef", padding: "15px", borderRadius: "8px" }}>
           <h3>🎯 Best Capo Position: {capoResult.capo}</h3>
-          <p>👉 Play these chords:</p>
+          <p>👉 Play:</p>
           <strong>{capoResult.chords.join(" ")}</strong>
         </div>
       )}
 
-      {/* 🎸 Chord diagrams */}
       {capoResult && (
         <div style={{ marginTop: "30px" }}>
           <h3>🎸 Chord Diagrams</h3>
 
-          {capoResult.chords.map((chord, i) => (
-            <div key={i} style={{ marginBottom: "15px" }}>
+          {capoResult.chords.map((chord, index) => (
+            <div key={index} style={{ marginBottom: "20px" }}>
               <p><strong>{chord}</strong></p>
-
-              {chordImages[chord] ? (
-                <img src={chordImages[chord]} width={120} />
-              ) : (
-                <p style={{ fontSize: "12px", color: "gray" }}>
-                  Diagram not available
-                </p>
-              )}
+              <div id={`chord-${index}`}></div>
             </div>
           ))}
         </div>
-      )}
-
-      {result.length > 0 && (
-        <p style={{ marginTop: "20px" }}>
-          💡 Tip: Use a capo to simplify difficult keys!
-        </p>
       )}
     </main>
   );
